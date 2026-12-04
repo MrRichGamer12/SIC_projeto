@@ -1,3 +1,7 @@
+jest.mock('../../utils/sendEmail.js', () => ({
+  sendEmail: jest.fn().mockResolvedValue(undefined),
+}));
+
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
@@ -108,7 +112,6 @@ describe('User API', () => {
       expect(res.body.message).toBe('Por favor, verifique seu email antes de entrar');
     });
   });
-0
   describe('a verificar email', () => {
     it('should verify email with a valid token', async () => {
       const user = await User.create({
