@@ -1,0 +1,10 @@
+import * as s from '../services/communityService.js';
+export const create=async(req,res)=>{const body=req.body||{};if(typeof body.name!=='string'||!body.name.trim()||typeof body.location!=='string'||!body.location.trim())return res.status(400).json({error:'name and location are required'});res.status(201).json({data:await s.create({name:body.name.trim(),location:body.location.trim()})});};
+export const list=async(_req,res)=>res.json({data:await s.list()});
+export const get=async(req,res)=>{const x=await s.get(req.params.id);if(!x)return res.status(404).json({error:'Community not found'});res.json({data:x});};
+export const update=async(req,res)=>{const patch={};for(const key of ['name','location','members_count'])if((req.body||{})[key]!==undefined)patch[key]=req.body[key];const x=await s.update(req.params.id,patch);if(!x)return res.status(404).json({error:'Community not found'});res.json({data:x});};
+export const remove=async(req,res)=>{if(!await s.remove(req.params.id))return res.status(404).json({error:'Community not found'});res.status(204).end();};
+export const addPost=async(req,res)=>{const text=(req.body||{}).text;if(typeof text!=='string'||!text.trim())return res.status(400).json({error:'text is required'});const x=await s.addPost(req.params.id,req.user.sub,text.trim());if(!x)return res.status(404).json({error:'Community not found'});res.status(201).json({data:x});};
+export const listPosts=async(req,res)=>{const posts=await s.listApproved(req.params.id);if(!posts)return res.status(404).json({error:'Community not found'});res.json({data:posts});};
+export const deletePost=async(req,res)=>{const result=await s.deletePost(req.params.id,req.params.postId,req.user.sub,req.user.role==='admin');if(result.notFound)return res.status(404).json({error:`${result.notFound} not found`});if(result.forbidden)return res.status(403).json({error:'Only the author or an administrator may delete this post'});res.status(204).end();};
+export const approve=async(req,res)=>{const x=await s.approvePost(req.params.id,req.params.postId);if(!x)return res.status(404).json({error:'Community or post not found'});res.json({data:x});};

@@ -1,0 +1,6 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+pymongo==4.13.0
+strawberry-graphql[fastapi]==0.271.2
+graphql-core==3.2.6
+PyJWT==2.10.1

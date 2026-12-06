@@ -1,0 +1,3 @@
+import mongoose from 'mongoose';
+const schema=new mongoose.Schema({type:{type:String,enum:['temperature','humidity','gas'],required:true},location:{type:String,required:true},status:{type:String,enum:['active','inactive','error'],default:'active'},updateFrequencyMinutes:{type:Number,default:1,min:1},readings:[{timestamp:{type:Date,default:Date.now},value:{type:Number,required:true}}]},{timestamps:true});
+export default mongoose.model('Sensor',schema);

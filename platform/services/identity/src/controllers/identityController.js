@@ -1,0 +1,7 @@
+import * as service from '../services/identityService.js';
+export const register=async(req,res)=>res.status(201).json({data:await service.register(req.body||{})});
+export const login=async(req,res)=>res.json(await service.login(req.body||{}));
+export const list=async(_req,res)=>res.json({data:await service.listUsers()});
+export const get=async(req,res)=>{if(req.user.role!=='admin'&&req.user.sub!==req.params.id)return res.status(403).json({error:'Forbidden'});const item=await service.getUser(req.params.id);if(!item)return res.status(404).json({error:'User not found'});res.json({data:item});};
+export const update=async(req,res)=>{if(req.user.role!=='admin'&&req.user.sub!==req.params.id)return res.status(403).json({error:'Forbidden'});if(req.user.role!=='admin'&&(req.body||{}).role!==undefined)return res.status(403).json({error:'Only administrators can change roles'});const item=await service.updateUser(req.params.id,req.body||{});if(!item)return res.status(404).json({error:'User not found'});res.json({data:item});};
+export const remove=async(req,res)=>{if(req.user.role!=='admin'&&req.user.sub!==req.params.id)return res.status(403).json({error:'Forbidden'});const item=await service.deleteUser(req.params.id);if(!item)return res.status(404).json({error:'User not found'});res.status(204).end();};

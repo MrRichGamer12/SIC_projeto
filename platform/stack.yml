@@ -1,0 +1,90 @@
+services:
+  gateway:
+    image: sic-gateway:local
+    ports: ['8080:8080']
+    networks: [sic]
+    deploy:
+      replicas: 2
+      restart_policy: {condition: on-failure}
+      update_config: {parallelism: 1, order: start-first}
+      resources: {limits: {cpus: '0.50', memory: 128M}}
+  identity:
+    image: sic-identity:local
+    environment:
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      JWT_TTL: 1h
+      PORT: 4001
+    secrets: [jwt_secret]
+    networks: [sic]
+    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+  sensors:
+    image: sic-sensors:local
+    environment:
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      PORT: 4002
+    secrets: [jwt_secret]
+    networks: [sic]
+    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+  community:
+    image: sic-community:local
+    environment:
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      PORT: 4003
+    secrets: [jwt_secret]
+    networks: [sic]
+    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+  analytics:
+    image: sic-analytics:local
+    environment:
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
+      MONGO_DB: sic_platform
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      PORT: 4004
+    secrets: [jwt_secret]
+    networks: [sic]
+    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+  mongo1:
+    image: mongo:7
+    command: ['mongod','--replSet','rs0','--bind_ip_all']
+    volumes: [mongo1-data:/data/db]
+    networks: [sic]
+    deploy: {placement: {constraints: [node.labels.sic-db == 1]}}
+  mongo2:
+    image: mongo:7
+    command: ['mongod','--replSet','rs0','--bind_ip_all']
+    volumes: [mongo2-data:/data/db]
+    networks: [sic]
+    deploy: {placement: {constraints: [node.labels.sic-db == 2]}}
+  mongo3:
+    image: mongo:7
+    command: ['mongod','--replSet','rs0','--bind_ip_all']
+    volumes: [mongo3-data:/data/db]
+    networks: [sic]
+    deploy: {placement: {constraints: [node.labels.sic-db == 3]}}
+  mongo-init:
+    image: mongo:7
+    entrypoint: ['sh', '-c']
+    command: ['until mongosh --host mongo1:27017 --quiet --eval "db.adminCommand({ping:1})" >/dev/null 2>&1; do sleep 2; done; exec mongosh --host mongo1:27017 --file /scripts/rs-init.js']
+    configs:
+      - source: mongo-init-script
+        target: /scripts/rs-init.js
+    networks: [sic]
+    deploy:
+      replicas: 1
+      restart_policy: {condition: none}
+      placement: {constraints: [node.role == manager]}
+configs:
+  mongo-init-script:
+    file: ./mongo/rs-init.js
+secrets:
+  jwt_secret:
+    external: true
+networks:
+  sic: {driver: overlay, attachable: true}
+volumes:
+  mongo1-data: {}
+  mongo2-data: {}
+  mongo3-data: {}
