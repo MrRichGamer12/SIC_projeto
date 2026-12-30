@@ -1,73 +1,131 @@
 services:
   gateway:
-    image: sic-gateway:local
+    image: ${REGISTRY:?set REGISTRY}/sic-gateway:${IMAGE_TAG:?set IMAGE_TAG}
     ports: ['8080:8080']
     networks: [sic]
     deploy:
       replicas: 2
       restart_policy: {condition: on-failure}
       update_config: {parallelism: 1, order: start-first}
+      placement:
+        max_replicas_per_node: 1
+        preferences:
+          - spread: node.id
       resources: {limits: {cpus: '0.50', memory: 128M}}
   identity:
-    image: sic-identity:local
+    image: ${REGISTRY:?set REGISTRY}/sic-identity:${IMAGE_TAG:?set IMAGE_TAG}
     environment:
-      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/Users?replicaSet=rs0'
       JWT_SECRET_FILE: /run/secrets/jwt_secret
       JWT_TTL: 1h
-      PORT: 4001
     secrets: [jwt_secret]
     networks: [sic]
-    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+    deploy:
+      replicas: 2
+      restart_policy: {condition: on-failure}
+      update_config: {parallelism: 1, order: start-first}
+      placement:
+        max_replicas_per_node: 1
+        preferences:
+          - spread: node.id
+      resources: {limits: {cpus: '0.50', memory: 256M}}
   sensors:
-    image: sic-sensors:local
+    image: ${REGISTRY:?set REGISTRY}/sic-sensors:${IMAGE_TAG:?set IMAGE_TAG}
     environment:
-      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/Sensors?replicaSet=rs0'
       JWT_SECRET_FILE: /run/secrets/jwt_secret
       PORT: 4002
     secrets: [jwt_secret]
     networks: [sic]
-    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+    deploy:
+      replicas: 2
+      restart_policy: {condition: on-failure}
+      update_config: {parallelism: 1, order: start-first}
+      placement:
+        max_replicas_per_node: 1
+        preferences:
+          - spread: node.id
+      resources: {limits: {cpus: '0.50', memory: 256M}}
   community:
-    image: sic-community:local
+    image: ${REGISTRY:?set REGISTRY}/sic-community:${IMAGE_TAG:?set IMAGE_TAG}
     environment:
-      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/Communities?replicaSet=rs0'
       JWT_SECRET_FILE: /run/secrets/jwt_secret
       PORT: 4003
     secrets: [jwt_secret]
     networks: [sic]
-    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+    deploy:
+      replicas: 2
+      restart_policy: {condition: on-failure}
+      update_config: {parallelism: 1, order: start-first}
+      placement:
+        max_replicas_per_node: 1
+        preferences:
+          - spread: node.id
+      resources: {limits: {cpus: '0.50', memory: 256M}}
   analytics:
-    image: sic-analytics:local
+    image: ${REGISTRY:?set REGISTRY}/sic-analytics:${IMAGE_TAG:?set IMAGE_TAG}
     environment:
-      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/sic_platform?replicaSet=rs0'
-      MONGO_DB: sic_platform
+      MONGODB_URI: 'mongodb://mongo1:27017,mongo2:27017,mongo3:27017/Communities?replicaSet=rs0'
+      MONGO_USERS_DB: Users
+      MONGO_SENSORS_DB: Sensors
+      MONGO_COMMUNITIES_DB: Communities
       JWT_SECRET_FILE: /run/secrets/jwt_secret
       PORT: 4004
     secrets: [jwt_secret]
     networks: [sic]
-    deploy: {replicas: 2, restart_policy: {condition: on-failure}, update_config: {parallelism: 1, order: start-first}, resources: {limits: {cpus: '0.50', memory: 256M}}}
+    deploy:
+      replicas: 2
+      restart_policy: {condition: on-failure}
+      update_config: {parallelism: 1, order: start-first}
+      placement:
+        max_replicas_per_node: 1
+        preferences:
+          - spread: node.id
+      resources: {limits: {cpus: '0.50', memory: 256M}}
   mongo1:
     image: mongo:7
     command: ['mongod','--replSet','rs0','--bind_ip_all']
     volumes: [mongo1-data:/data/db]
+    healthcheck:
+      test: ['CMD','mongosh','--quiet','--eval','db.adminCommand({ping:1})']
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks: [sic]
-    deploy: {placement: {constraints: [node.labels.sic-db == 1]}}
+    deploy:
+      placement:
+        constraints: [node.labels.sic-db == 1]
   mongo2:
     image: mongo:7
     command: ['mongod','--replSet','rs0','--bind_ip_all']
     volumes: [mongo2-data:/data/db]
+    healthcheck:
+      test: ['CMD','mongosh','--quiet','--eval','db.adminCommand({ping:1})']
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks: [sic]
-    deploy: {placement: {constraints: [node.labels.sic-db == 2]}}
+    deploy:
+      placement:
+        constraints: [node.labels.sic-db == 2]
   mongo3:
     image: mongo:7
     command: ['mongod','--replSet','rs0','--bind_ip_all']
     volumes: [mongo3-data:/data/db]
+    healthcheck:
+      test: ['CMD','mongosh','--quiet','--eval','db.adminCommand({ping:1})']
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks: [sic]
-    deploy: {placement: {constraints: [node.labels.sic-db == 3]}}
+    deploy:
+      placement:
+        constraints: [node.labels.sic-db == 3]
   mongo-init:
     image: mongo:7
     entrypoint: ['sh', '-c']
-    command: ['until mongosh --host mongo1:27017 --quiet --eval "db.adminCommand({ping:1})" >/dev/null 2>&1; do sleep 2; done; exec mongosh --host mongo1:27017 --file /scripts/rs-init.js']
+    command: ['attempt=0; until mongosh --host mongo1:27017 --quiet --eval "db.adminCommand({ping:1})" >/dev/null 2>&1; do attempt=$$((attempt+1)); if [ "$$attempt" -ge 60 ]; then echo "MongoDB readiness timeout" >&2; exit 1; fi; sleep 2; done; exec mongosh --host mongo1:27017 --file /scripts/rs-init.js']
     configs:
       - source: mongo-init-script
         target: /scripts/rs-init.js
@@ -76,6 +134,7 @@ services:
       replicas: 1
       restart_policy: {condition: none}
       placement: {constraints: [node.role == manager]}
+      resources: {limits: {cpus: '0.25', memory: 256M}}
 configs:
   mongo-init-script:
     file: ./mongo/rs-init.js

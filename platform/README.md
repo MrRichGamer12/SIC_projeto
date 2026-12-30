@@ -1,63 +1,66 @@
-# SIC Air Quality Platform — first-submission scaffold
+# SIC Air Quality Platform
 
 ## Business context and main operations
-The platform supports community-driven air-quality monitoring. Users register and authenticate; operators manage sensors and readings; residents publish community posts; analytics presents summary counts and manages analyst notes.
+The platform supports community-driven air-quality monitoring. Users register and authenticate; operators manage sensors/readings; residents publish and moderate community posts; analytics presents summary counts and manages analyst notes. The target MongoDB layout uses the three domain databases shown in your MongoDB view: `Users`, `Sensors`, and `Communities`.
 
 ## Functional requirements
-- Register users, authenticate credentials, issue JWT access tokens, and manage user records.
-- Create, list, retrieve, update, and delete sensor records and their readings.
-- Create, list, retrieve, update, and delete communities; submit and moderate posts.
-- Provide REST and OpenAPI/Swagger documentation per service, plus GraphQL analytics queries.
-- Route client requests through a common entry point and provide health checks.
-- Emit operational logs and deploy/scale services using Docker Swarm.
-- Replicate application instances and database nodes; support rolling updates and restart policies.
+- Register/authenticate users with JWT and manage user profiles.
+- Create, list, retrieve, update, and delete sensor and community data; record readings and moderate posts.
+- Provide REST and OpenAPI documentation for each service plus a GraphQL analytics query.
+- Route clients through one gateway, log operations, deploy on Swarm, and support replica-based scaling.
+- Run MongoDB as a replica set and define deployment for failure-domain separation.
 
-## Services and technology choices
-- **Identity:** Node.js/Express, Mongoose/MongoDB; registration, bcrypt password hashing, JWT, and user CRUD.
+## Services, decomposition, and technology choices
+- **Identity:** Node.js/Express, Mongoose/MongoDB; password hashing, JWT, and user CRUD.
 - **Sensors:** Node.js/Express, Mongoose/MongoDB; sensor lifecycle and readings.
-- **Community:** Node.js/Express, Mongoose/MongoDB; community CRUD, posts, moderation.
-- **Analytics:** Python/FastAPI, Strawberry GraphQL, PyMongo/MongoDB; summary reporting and analyst-note CRUD.
-- **Gateway:** NGINX reverse proxy routes stable public paths to Swarm service DNS.
+- **Community:** Node.js/Express, Mongoose/MongoDB; communities, posts, moderation.
+- **Analytics:** Python/FastAPI, Strawberry GraphQL, PyMongo/MongoDB; dashboard queries and analyst-note CRUD.
+- **Gateway:** NGINX reverse proxy routes public URIs to internal service DNS.
 
-The boundaries isolate identity, sensor operations, community content, and reporting so services can evolve and scale independently. Analytics uses Python and FastAPI/Strawberry for a heterogeneous stack. It reads source collections for aggregate counts and owns CRUD for `analytics_notes`; production should replace direct reads with events or projections.
+These boundaries separate user identity, sensor operations, community content, and reporting so each service can evolve and scale independently. Python/FastAPI/Strawberry makes analytics heterogeneous. Analytics reads source collections for counts and owns `analytics_notes`; production should replace cross-service reads with events or projections and independent database ownership.
 
 ## Architecture
 ```mermaid
 flowchart LR
-  Client[Browser / Postman] --> Gateway[NGINX gateway :8080]
-  Gateway --> Identity[Identity REST :4001]
-  Gateway --> Sensors[Sensor REST :4002]
-  Gateway --> Community[Community REST :4003]
-  Gateway --> Analytics[Analytics REST + GraphQL :4004]
+  Client[Browser / Postman] --> Gateway[NGINX :8080, two replicas]
+  Gateway --> Identity[Identity REST]
+  Gateway --> Sensors[Sensor REST]
+  Gateway --> Community[Community REST]
+  Gateway --> Analytics[Analytics REST + GraphQL]
   Identity --> Mongo[(MongoDB replica set)]
   Sensors --> Mongo
   Community --> Mongo
   Analytics --> Mongo
 ```
 
-## Layering, database, and authentication
-Each Node service has `routes` (HTTP mapping), `controllers` (request/response), `services` (business logic), and `models` (Mongoose). Analytics has equivalent layers, with FastAPI REST and Strawberry GraphQL. Services connect to MongoDB through the configured replica-set URI. Identity issues JWTs; protected routes verify bearer tokens. This is demonstration authentication, not full production security hardening.
+## Layers and data access
+Each Node service separates `routes` (HTTP mapping), `controllers` (request/response), `services` (business rules), and `models` (Mongoose schemas). Analytics uses equivalent `routes`, `controllers`, `services`, and `models` packages. Identity connects to `Users`, Sensors to `Sensors`, Community to `Communities`; Analytics reads all three and stores its notes in `Communities.analytics_notes`. The services share the same replica-set members but select their own database in the connection URI. Identity issues JWTs; protected routes validate bearer tokens. Admin provisioning uses `npm run seed:admin` in an identity image with explicit environment variables.
 
-## APIs, OpenAPI, GraphQL, and Postman
-Public base URL: `http://localhost:8080`. Prefixes: `/api/identity`, `/api/sensors`, `/api/community`, `/api/analytics`; GraphQL: `/graphql`. Node Swagger UI is available at `/api/identity/docs`, `/api/sensors/docs`, and `/api/community/docs`. Analytics Swagger UI is `/api/analytics/docs`; its OpenAPI JSON is available at `/analytics/openapi.json`. Analytics REST uses `/api/analytics/dashboard` and `/api/analytics/notes`; GraphQL query: `{ dashboard { users sensors communities activeSensors } }`. Import `postman/SIC-Platform.postman_collection.json` for CRUD/authentication requests. The collection uses placeholder IDs; set returned IDs manually.
+## APIs, Swagger, GraphQL, and Postman
+Gateway base URL: `http://localhost:8080`. Prefixes: `/api/identity`, `/api/sensors`, `/api/community`, `/api/analytics`; GraphQL: `/graphql`. Swagger UIs: `/api/identity/docs`, `/api/sensors/docs`, `/api/community/docs`, `/api/analytics/docs`. OpenAPI JSON: `/identity/openapi.json`, `/sensors/openapi.json`, `/community/openapi.json`, and FastAPI `/analytics/openapi.json`. Analytics REST: `/api/analytics/dashboard`, `/api/analytics/notes`. GraphQL example: `{ dashboard { users sensors communities activeSensors } }`.
 
-CRUD uses POST (201), GET (200), PATCH (200), DELETE (204); missing resources return 404, invalid/auth failures use 4xx, and unexpected errors 500. Register at `POST /api/identity/auth/register`, login at `POST /api/identity/auth/login`, then pass `accessToken` as `Authorization: Bearer <token>`. First admin setup: create a Swarm secret with `printf '<long-random-secret>' | docker secret create jwt_secret -`, then seed an administrator inside an identity task with `MONGODB_URI`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (minimum 12 characters), and `ADMIN_NAME` passed as environment variables to `npm run seed:admin`. Do not commit secrets or put them into images.
+`postman/SIC-Platform.postman_collection.json` includes health/docs, auth, CRUD, readings, moderation, REST, and GraphQL; health requests are grouped for Gateway, Users, Sensors, and Communities. Register generates a unique demo email; run Login user. For admin requests, seed an administrator, set `adminEmail` and `adminPassword`, and run Admin login. Created resource IDs and JWTs are captured automatically.
 
-## Logging, availability, and scaling
-Services log structured request, startup, and error events to stdout; inspect them with `docker service logs`. Gateway and application services have two Swarm replicas, restart policies, rolling updates, health checks, and resource limits. Swarm routes the published gateway port; NGINX resolves service DNS dynamically. Scale with `docker service scale sic_sensors=4` without route changes.
+CRUD uses POST (201), GET (200), PATCH (200), DELETE (204). Missing resources return 404 and invalid/auth requests use 4xx. Analytics notes accept non-empty `title` and `text`. `platform/verify.ps1` checks public health, docs, dashboard, and GraphQL routes.
 
-MongoDB has three members pinned to separate labeled Swarm nodes: `sic-db=1`, `sic-db=2`, `sic-db=3`. The one-shot `mongo-init` service waits for MongoDB and executes `mongo/rs-init.js` through a Swarm config; confirm its logs and `rs.status()` before APIs. Use at least three managers for quorum and distribute tasks across failure domains. Named volumes are node-local; production requires resilient storage and backups. Replicas lower single-instance risk, but HA still requires multi-node ingress, monitoring, and recovery tests.
+## Logging
+Node services emit JSON request logs with method, path, status, duration, plus startup/error events; Analytics uses Python logging. Use `docker service logs <stack>_<service>` for diagnosis. Health endpoints are exposed by gateway and Node services; Analytics health checks MongoDB internally.
 
-## Build and deploy
-Build images from repository root:
+## Swarm availability and the current limit
+Application services request two replicas, rolling updates, restart policies, node-spread preferences, resource limits, and healthchecks. MongoDB members are individually constrained to nodes labelled `sic-db=1`, `sic-db=2`, and `sic-db=3`. The one-shot `mongo-init` task completes; `0/1` after completion is expected. Confirm MongoDB primary/secondary state with `rs.status()`. The live Swarm now uses `Users`, `Sensors`, and `Communities`; the original `sic_platform` collections remain as a rollback copy. For another environment, back up first, then run `./platform/mongo/migrate-domain-databases.ps1 -StackName <stack> -CopyLegacyData`; it idempotently copies `users` into `Users`, `sensors` into `Sensors`, and `communities` plus `analytics_notes` into `Communities`, retaining the source. Compare source/target counts before switching service URIs. The migration is never automatic.
+
+**The current Swarm is one Docker Desktop node.** All service replicas and MongoDB members currently share that host, so host-level SPOF elimination is not achieved. Multi-node HA requires at least three ready managers for quorum, three distinct labelled database nodes, additional worker capacity, resilient cross-node storage/backups, registry-accessible images, and a tested failover exercise. Placement preferences/constraints in `stack.yml` define scheduling intent but cannot create nodes or prove HA. The current live Swarm remains one Docker Desktop node; the named databases and replica set are configured, but host-level HA is not provided.
+
+## Build, publish, preflight, deploy, scale
+The deployment manifest requires explicit registry/tag values and external secret `jwt_secret`. Use a registry reachable from every node. Example from repo root:
 ```powershell
-docker build -t sic-gateway:local ./platform/gateway
-docker build -t sic-identity:local ./platform/services/identity
-docker build -t sic-sensors:local ./platform/services/sensors
-docker build -t sic-community:local ./platform/services/community
-docker build -t sic-analytics:local ./platform/services/analytics
+$registry = 'registry.example.com/your-org'
+$tag = 'audit-2026-12'
+./platform/deploy.ps1 -Registry $registry -ImageTag $tag -StackName sic -PushImages
 ```
-Initialize Swarm, distribute images to workers or publish them to a registry, label database nodes, create the external `jwt_secret`, then deploy with `docker stack deploy -c platform/stack.yml sic`. Verify Mongo replica-set health before APIs. `docker service scale sic_sensors=4` demonstrates elasticity.
+The script blocks if three ready managers, all three distinct Mongo node labels, or the external secret are missing; it builds/pushes five service images, deploys, and waits for application/database replicas. Create the external secret out-of-band with a secure random value. Never commit secret values. The existing one-node demo is already using the named databases; no migration or redeploy is needed for it. On a fresh legacy environment, back up first and use `./platform/mongo/migrate-domain-databases.ps1 -StackName <stack> -CopyLegacyData`, review target counts, then deploy the new database URIs using registry-published images. `sic_platform` remains intact for rollback.
 
-## GitHub repository
-This workspace is prepared as one repository containing the original app plus additive `platform/` services. No GitHub repository was created or pushed because that needs authorized repository creation and remote credentials. Services can be split into separate repositories if required.
+Verify deployment with `docker stack services sic`, `docker service ps sic_gateway`, `docker service ps sic_mongo1`, and MongoDB `rs.status()`. Run `./platform/verify.ps1` for HTTP smoke checks. For repeatable scalability evidence, run `./platform/scale-demo.ps1 -StackName <stack> -TargetReplicas 4 -RestoreReplicas 2`; it records replica counts, runs HTTP checks while scaled, and restores the requested target. The deploy helper requires three ready managers, distinct database-node labels, external secret `jwt_secret`, and registry-pushed images; it exits without deploying if these prerequisites are absent. Run failover checks on a multi-node cluster, not this single-node Docker Desktop environment. `platform/deploy.ps1` rejects fewer than three ready managers or database labels assigned to the same node.
+
+## GitHub delivery
+The configured origin is `https://github.com/MrRichGamer12/SIC_projeto.git`. Local source includes the services. Pending working-tree changes must be reviewed, committed, and pushed before the remote repository reflects them. No push is claimed here.
