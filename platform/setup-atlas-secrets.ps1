@@ -22,7 +22,7 @@ function New-SwarmSecretFromSecurePrompt([string]$Name, [string]$Prompt, [script
   }
 }
 
-New-SwarmSecretFromSecurePrompt 'mongodb_uri' 'Paste the complete MongoDB Atlas connection URI (input is hidden)' {
+New-SwarmSecretFromSecurePrompt 'mongodb_uri_v2' 'Paste the complete MongoDB Atlas connection URI (input is hidden)' {
   param($value)
   $value -match '^mongodb(\+srv)?://\S+$'
 }

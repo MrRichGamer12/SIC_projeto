@@ -6,74 +6,166 @@ services:
         published: 8080
         protocol: tcp
         mode: host
-    networks: [sic]
+    networks:
+      - sic
     deploy:
       replicas: 2
-      restart_policy: {condition: on-failure}
-      update_config: {parallelism: 1, order: start-first, failure_action: rollback, monitor: 30s}
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 30s
       placement:
-        constraints: [node.labels.sic-role == edge]
+        constraints:
+          - node.labels.sic-edge == true
         max_replicas_per_node: 1
-        preferences: [{spread: node.id}]
-      resources: {limits: {cpus: '0.50', memory: 128M}}
+        preferences:
+          - spread: node.id
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 128M
+
   identity:
     image: ${REGISTRY:?set REGISTRY}/sic-identity:${IMAGE_TAG:?set IMAGE_TAG}
-    environment: {MONGODB_URI_FILE: /run/secrets/mongodb_uri, MONGO_DATABASE: Users, JWT_SECRET_FILE: /run/secrets/jwt_secret, JWT_TTL: 1h}
-    secrets: [jwt_secret, mongodb_uri]
-    networks: [sic]
+    environment:
+      MONGODB_URI_FILE: /run/secrets/mongodb_uri
+      MONGO_DATABASE: Users
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      JWT_TTL: 1h
+    secrets:
+      - jwt_secret
+      - mongodb_uri
+    networks:
+      - sic
     deploy:
       replicas: 2
-      restart_policy: {condition: on-failure}
-      update_config: {parallelism: 1, order: start-first, failure_action: rollback, monitor: 30s}
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 30s
       placement:
-        constraints: [node.labels.sic-role == identity]
+        constraints:
+          - node.labels.sic-identity == true
         max_replicas_per_node: 1
-        preferences: [{spread: node.id}]
-      resources: {limits: {cpus: '0.50', memory: 256M}}
+        preferences:
+          - spread: node.id
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+
   sensors:
     image: ${REGISTRY:?set REGISTRY}/sic-sensors:${IMAGE_TAG:?set IMAGE_TAG}
-    environment: {MONGODB_URI_FILE: /run/secrets/mongodb_uri, MONGO_DATABASE: Sensors, JWT_SECRET_FILE: /run/secrets/jwt_secret, PORT: '4002'}
-    secrets: [jwt_secret, mongodb_uri]
-    networks: [sic]
+    environment:
+      MONGODB_URI_FILE: /run/secrets/mongodb_uri
+      MONGO_DATABASE: Sensors
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      PORT: '4002'
+    secrets:
+      - jwt_secret
+      - mongodb_uri
+    networks:
+      - sic
     deploy:
       replicas: 2
-      restart_policy: {condition: on-failure}
-      update_config: {parallelism: 1, order: start-first, failure_action: rollback, monitor: 30s}
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 30s
       placement:
-        constraints: [node.labels.sic-role == sensors]
+        constraints:
+          - node.labels.sic-sensors == true
         max_replicas_per_node: 1
-        preferences: [{spread: node.id}]
-      resources: {limits: {cpus: '0.50', memory: 256M}}
+        preferences:
+          - spread: node.id
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+
   community:
     image: ${REGISTRY:?set REGISTRY}/sic-community:${IMAGE_TAG:?set IMAGE_TAG}
-    environment: {MONGODB_URI_FILE: /run/secrets/mongodb_uri, MONGO_DATABASE: Communities, JWT_SECRET_FILE: /run/secrets/jwt_secret, PORT: '4003'}
-    secrets: [jwt_secret, mongodb_uri]
-    networks: [sic]
+    environment:
+      MONGODB_URI_FILE: /run/secrets/mongodb_uri
+      MONGO_DATABASE: Communities
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      PORT: '4003'
+    secrets:
+      - jwt_secret
+      - mongodb_uri
+    networks:
+      - sic
     deploy:
       replicas: 2
-      restart_policy: {condition: on-failure}
-      update_config: {parallelism: 1, order: start-first, failure_action: rollback, monitor: 30s}
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 30s
       placement:
-        constraints: [node.labels.sic-role == community]
+        constraints:
+          - node.labels.sic-community == true
         max_replicas_per_node: 1
-        preferences: [{spread: node.id}]
-      resources: {limits: {cpus: '0.50', memory: 256M}}
+        preferences:
+          - spread: node.id
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+
   analytics:
     image: ${REGISTRY:?set REGISTRY}/sic-analytics:${IMAGE_TAG:?set IMAGE_TAG}
-    environment: {MONGODB_URI_FILE: /run/secrets/mongodb_uri, MONGO_USERS_DB: Users, MONGO_SENSORS_DB: Sensors, MONGO_COMMUNITIES_DB: Communities, JWT_SECRET_FILE: /run/secrets/jwt_secret, PORT: 4004}
-    secrets: [jwt_secret, mongodb_uri]
-    networks: [sic]
+    environment:
+      MONGODB_URI_FILE: /run/secrets/mongodb_uri
+      MONGO_USERS_DB: Users
+      MONGO_SENSORS_DB: Sensors
+      MONGO_COMMUNITIES_DB: Communities
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      PORT: '4004'
+    secrets:
+      - jwt_secret
+      - mongodb_uri
+    networks:
+      - sic
     deploy:
       replicas: 2
-      restart_policy: {condition: on-failure}
-      update_config: {parallelism: 1, order: start-first, failure_action: rollback, monitor: 30s}
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        order: stop-first
+        failure_action: rollback
+        monitor: 30s
       placement:
-        constraints: [node.labels.sic-role == analytics]
+        constraints:
+          - node.labels.sic-analytics == true
         max_replicas_per_node: 1
-        preferences: [{spread: node.id}]
-      resources: {limits: {cpus: '0.50', memory: 256M}}
+        preferences:
+          - spread: node.id
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
+
 networks:
-  sic: {driver: overlay, attachable: true}
+  sic:
+    driver: overlay
+    attachable: true
+
 secrets:
-  jwt_secret: {external: true}
-  mongodb_uri: {external: true}
+  jwt_secret:
+    external: true
+  mongodb_uri:
+    external: true
+    name: mongodb_uri_v2
