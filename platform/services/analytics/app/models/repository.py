@@ -1,8 +1,16 @@
 import os
+from pathlib import Path
 from bson import ObjectId
 from pymongo import MongoClient
 
-client = MongoClient(os.environ['MONGODB_URI'], serverSelectionTimeoutMS=3000)
+def read_mongo_uri():
+    secret_file=os.environ.get('MONGODB_URI_FILE')
+    uri=Path(secret_file).read_text(encoding='utf-8').strip() if secret_file else os.environ.get('MONGODB_URI')
+    if not uri:
+        raise RuntimeError('MongoDB URI is missing; mount the mongodb_uri Swarm secret')
+    return uri
+
+client = MongoClient(read_mongo_uri(), serverSelectionTimeoutMS=3000)
 users_db = client[os.environ.get('MONGO_USERS_DB', 'Users')]
 sensors_db = client[os.environ.get('MONGO_SENSORS_DB', 'Sensors')]
 communities_db = client[os.environ.get('MONGO_COMMUNITIES_DB', 'Communities')]

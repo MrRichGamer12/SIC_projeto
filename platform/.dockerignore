@@ -3,3 +3,5 @@ node_modules
 .env
 __pycache__
 *.pyc
+migrate-domain-databases.js
+rs-init.js

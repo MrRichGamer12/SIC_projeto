@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import swaggerUi from 'swagger-ui-express';
 import routes from './routes/identityRoutes.js';
 import {requestLogger} from './middleware/requestLogger.js';
+import {connectMongo} from './mongo.js';
 
 const app=express();
 app.use(express.json({limit:'100kb'}));
@@ -25,4 +26,4 @@ app.use('/docs',swaggerUi.serve,swaggerUi.setup(apiSpec));
 app.use(routes);
 app.use((e,_req,res,_next)=>{console.error(JSON.stringify({level:'error',service:'identity',message:e.message}));const status=e.status||(e.name==='ValidationError'||e.name==='CastError'||(e instanceof SyntaxError&&'body'in e)?400:e.code===11000?409:500);res.status(status).json({error:status===500?'Internal server error':e.message});});
 const port=process.env.PORT||4001;
-mongoose.connect(process.env.MONGODB_URI).then(()=>app.listen(port,()=>console.log(JSON.stringify({level:'info',service:'identity',event:'listening',port})))).catch(e=>{console.error(JSON.stringify({level:'error',service:'identity',message:e.message}));process.exit(1)});
+connectMongo(process.env.MONGO_DATABASE || 'Users').then(()=>app.listen(port,()=>console.log(JSON.stringify({level:'info',service:'identity',event:'listening',port,database:process.env.MONGO_DATABASE || 'Users'})))).catch(e=>{console.error(JSON.stringify({level:'error',service:'identity',message:e.message}));process.exit(1)});

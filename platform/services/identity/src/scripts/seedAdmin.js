@@ -1,13 +1,14 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import {connectMongo} from '../mongo.js';
 
-const { MONGODB_URI, ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME = 'Platform Admin' } = process.env;
-if (!MONGODB_URI || !ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 12) {
-  throw new Error('Set MONGODB_URI, ADMIN_EMAIL, and ADMIN_PASSWORD (minimum 12 characters)');
+const { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME = 'Platform Admin' } = process.env;
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 12) {
+  throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (minimum 12 characters)');
 }
 try {
-  await mongoose.connect(MONGODB_URI);
+  await connectMongo(process.env.MONGO_DATABASE || 'Users');
   const email = ADMIN_EMAIL.toLowerCase();
   const user = await User.findOneAndUpdate(
     { email },
